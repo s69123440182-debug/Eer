@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>ERROR 404: HEART NOT FOUND</title>
+<style>
+*{box-sizing:border-box;margin:0;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#070a1c;color:#eef;font-family:system-ui,"Thonburi",sans-serif;touch-action:none}
+canvas{position:fixed;inset:0;display:block}
+#hud{position:fixed;inset:0;pointer-events:none;display:none}
+#hud>*{position:absolute;pointer-events:auto}
+#mis{left:10px;top:calc(10px + env(safe-area-inset-top));right:70px;font-size:14px;line-height:1.6;border-left:3px solid #ff4fa3;padding-left:10px;text-shadow:0 1px 4px #000}
+button{font:inherit;color:#eef;background:#171d45e6;border:1px solid #47d7ff;border-radius:10px;padding:12px 18px;min-height:44px}
+#pause{right:10px;top:calc(10px + env(safe-area-inset-top))}
+#joy{left:18px;bottom:calc(24px + env(safe-area-inset-bottom));width:120px;height:120px;border-radius:50%;border:2px solid #47d7ff88;background:#0006;touch-action:none}
+#knob{position:absolute;left:35px;top:35px;width:46px;height:46px;border-radius:50%;background:#47d7ffaa;pointer-events:none}
+.act{right:18px;width:70px;height:70px;border-radius:50%!important;padding:0!important;font-size:13px!important}
+#ov{position:fixed;inset:0;overflow-y:auto;display:none;background:#070a1cee;padding:calc(20px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom));touch-action:pan-y;text-align:center;line-height:1.8;z-index:5}
+#box{min-height:100%;max-width:440px;margin:auto;display:flex;flex-direction:column;justify-content:center;gap:12px}
+h1{font-size:34px;line-height:1.15;text-shadow:3px 0 #ff4fa3,-3px 0 #47d7ff}
+.g{display:grid;gap:8px}
+.g button{aspect-ratio:1;padding:0;font-size:28px}
+p.l{text-align:left;font-size:17px;line-height:2;opacity:0;animation:in 1s forwards;white-space:pre-line}
+@keyframes in{to{opacity:1}}
+.gl{animation:gl .15s 8}
+@keyframes gl{50%{transform:translate(7px,-3px);filter:hue-rotate(90deg)}}
+</style>
+</head>
+<body>
+<div id="hud"><div id="mis"></div><div id="nav" style="left:10px;right:10px;top:calc(76px + env(safe-area-inset-top));color:#ffe14d;font-size:14px;text-align:center;pointer-events:none;text-shadow:0 1px 4px #000"></div><button id="pause">หยุด</button><div id="joy"><div id="knob"></div></div>
+<button class="act" id="use" style="bottom:130px">โต้ตอบ</button><button class="act" id="jump" style="bottom:45px">กระโดด</button><button class="act" id="run" style="bottom:45px;right:100px">วิ่ง</button></div>
+<div id="ov"><div id="box"></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// แก้ข้อความและรหัสได้ตรงนี้
+var CONFIG={password:"2111",letter:["ถึงคุณ,","ถ้าคุณเดินทางมาถึงตรงนี้ได้\nแปลว่าคุณผ่านทุกด่านมาแล้วนะ","บางครั้งโลกก็ไม่ได้เป็นไปอย่างที่เราต้องการ\nมีวันที่ระบบรวน มีวันที่ทุกอย่างไม่เป็นใจ\nและมีวันที่คุณอาจรู้สึกเหนื่อยจนไม่อยากทำอะไร","แต่เราอยากให้คุณรู้ไว้อย่างหนึ่ง","ไม่ว่าโลกข้างนอกจะวุ่นวายแค่ไหน\nยังมีคนคนหนึ่งที่อยากเห็นคุณยิ้ม\nอยากเห็นคุณประสบความสำเร็จ\nและพร้อมอยู่ข้าง ๆ คุณในวันที่เหนื่อย","ขอบคุณที่เข้ามาเป็นส่วนหนึ่งในโลกของเรานะ","SYSTEM MESSAGE:\nYOU ARE NOT MISSING.\nYOU ARE LOVED.","เลิ้ปยูค่ะ💕"]};
+
+var $=function(i){return document.getElementById(i)},KEY="heart404";
+var fresh=function(){return{stage:1,got:[],mem:[],tiles:null}};
+var S=fresh(),vol={m:.5,s:.7},has=false;
+try{var d=JSON.parse(localStorage.getItem(KEY));if(d){S=d.S;vol=d.vol;has=d.has}}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({S:S,vol:vol,has:has}))}catch(e){}}
+
+// เสียง (สังเคราะห์เอง)
+var ac,mg,sg,beat=0,playing=0;
+var SONG=[[110,131,165,131],[110,220,165,262,147,294,196,247],[262,330,392,330],[147,196,220,294,220,196],[98,104,147,98],[262,330,392,523,220,262,330,440]];
+function audio(){if(!ac){var A=window.AudioContext||window.webkitAudioContext;if(!A)return;ac=new A();mg=ac.createGain();sg=ac.createGain();mg.connect(ac.destination);sg.connect(ac.destination);setVol();
+setInterval(function(){var n=SONG[playing];tone(n[beat++%n.length],playing==5?1.6:.7,playing==1?"sawtooth":"sine",mg,playing==1?.05:.15)},420)}if(ac.state!="running")ac.resume()}
+function setVol(){if(mg){mg.gain.value=vol.m;sg.gain.value=vol.s}}
+function tone(f,t,type,out,v){if(!ac)return;var o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime;o.type=type||"triangle";o.frequency.value=f;g.gain.setValueAtTime(v||.2,n);g.gain.exponentialRampToValueAtTime(.001,n+t);o.connect(g);g.connect(out||sg);o.start(n);o.stop(n+t)}
+function ding(){[523,659,784].forEach(function(f,i){setTimeout(function(){tone(f,.3)},i*90)})}
+
+// หน้าต่าง UI
+var open=false,gen=0;
+function later(f,ms){var g=gen;setTimeout(function(){if(g==gen)f()},ms)}
+function show(html,btns){open=true;stopInput();var b=$("box");b.innerHTML=html;(btns||[]).forEach(function(x){var e=document.createElement("button");e.textContent=x[0];e.onclick=function(){audio();tone(440,.1);x[1]()};b.appendChild(e)});$("ov").style.display="block";$("ov").scrollTop=0}
+function hide(){open=false;$("ov").style.display="none"}
+function say(t){show("<p>"+t+"</p>",[["ตกลง",hide]])}
+
+// โลก 3D
+var T=window.THREE,R,scene,cam,hero,limbs,hair,items=[],deco=[],heart=null,parts=[],mode="menu",need=0;
+function mat(c,glow){return new T.MeshPhongMaterial({color:c,emissive:glow?c:0,shininess:40,specular:0x333355})}
+function mesh(geo,c,x,y,z,glow,p){var m=new T.Mesh(geo,mat(c,glow));m.position.set(x,y,z);(p||scene).add(m);return m}
+function box(w,h,d,c,x,y,z,g,p){return mesh(new T.BoxGeometry(w,h,d),c,x,y,z,g,p)}
+function ball(r,c,x,y,z,g,p){return mesh(new T.SphereGeometry(r,14,10),c,x,y,z,g,p)}
+var TEX={},arrow,mark,rain;
+function tex(w,h,f){var c=document.createElement("canvas");c.width=w;c.height=h;f(c.getContext("2d"));return new T.CanvasTexture(c)}
+function textures(){if(TEX.win)return;var C=["#47d7ff","#ff4fa3","#ffd9a0","#b58cff"];
+TEX.win=tex(64,128,function(x){x.fillStyle="#000";x.fillRect(0,0,64,128);for(var j=4;j<124;j+=9)for(var i=4;i<60;i+=10)if(Math.random()<.45){x.fillStyle=C[Math.random()*4|0];x.fillRect(i,j,6,4)}});
+TEX.floor=tex(512,512,function(x){x.fillStyle="#1b2142";x.fillRect(0,0,512,512);for(var i=0;i<70;i++){var a=Math.random()*512,b=Math.random()*512,g=x.createLinearGradient(a,b,a,b+90);g.addColorStop(0,"transparent");g.addColorStop(.5,C[i%2]+"55");g.addColorStop(1,"transparent");x.fillStyle=g;x.fillRect(a,b,3+Math.random()*8,90)}x.strokeStyle="#47d7ff33";for(i=0;i<=512;i+=32){x.strokeRect(i,0,0,512);x.strokeRect(0,i,512,0)}});
+TEX.glow=tex(64,64,function(x){var g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,"#fff");g.addColorStop(.3,"#fff6");g.addColorStop(1,"transparent");x.fillStyle=g;x.fillRect(0,0,64,64)})}
+function glow(c,size,x,y,z,p){var s=new T.Sprite(new T.SpriteMaterial({map:TEX.glow,color:c,transparent:true,opacity:.65,blending:T.AdditiveBlending,depthWrite:false}));s.position.set(x,y,z);s.scale.set(size,size,1);(p||scene).add(s);return s}
+function guide(){arrow=new T.Group();scene.add(arrow);box(.22,.08,.8,0xffe14d,0,0,1.5,1,arrow);var h=mesh(new T.ConeGeometry(.42,.7,4),0xffe14d,0,0,2.2,1,arrow);h.rotation.x=Math.PI/2;h.scale.z=.25;
+mark=new T.Group();scene.add(mark);var d=mesh(new T.ConeGeometry(.45,.8,4),0xffe14d,0,0,0,1,mark);d.rotation.x=Math.PI;glow(0xffe14d,2,0,0,0,mark)}
+function target(){var a=items.filter(function(i){return i.id!="t"&&!i.seen}),k=a.filter(function(i){return i.id[0]!="h"});if(k.length)a=k;if(!a.length)a=items;var p=hero.position;return a.slice().sort(function(x,y){return Math.hypot(x.g.position.x-p.x,x.g.position.z-p.z)-Math.hypot(y.g.position.x-p.x,y.g.position.z-p.z)})[0]}
+function makeHero(){hero=new T.Group();scene.add(hero);var H=hero;
+mesh(new T.CylinderGeometry(.22,.48,.8,10),0x30265e,0,1.15,0,0,H);box(.5,.08,.5,0xff4fa3,0,1.35,0,1,H);
+ball(.42,0xffd9c4,0,1.95,0,0,H);
+var cap=ball(.47,0x3a1d3f,0,2.03,-.08,0,H);cap.scale.set(1,1,.95);
+[-.15,.15].forEach(function(x){var e=ball(.075,0x2a9dff,x,1.93,.38,1,H);e.scale.set(1,1.5,.5);ball(.025,0xffffff,x+.02,1.98,.43,1,H)});
+[-.18,0,.18].forEach(function(x){var f=ball(.16,0x3a1d3f,x,2.24,.27,0,H);f.scale.set(1,.8,.7)});
+box(.22,.09,.09,0xff4fa3,.3,2.33,.15,1,H);
+hair=new T.Group();hair.position.set(0,2,-.35);H.add(hair);box(.6,1,.18,0x3a1d3f,0,-.4,0,0,hair);
+[-1,1].forEach(function(d){var t=ball(.14,0x3a1d3f,d*.4,1.75,0,0,H);t.scale.set(.8,3,.9);ball(.13,0xff4fa3,d*.47,2.02,0,1,H);var b=ball(.06,0xff8fa8,d*.25,1.82,.36,0,H);b.scale.set(1,.5,.3)});
+box(.12,.03,.03,0xc0506a,0,1.76,.415,0,H);mesh(new T.CylinderGeometry(.36,.56,.3,14),0xff4fa3,0,.82,0,0,H);box(.07,.55,.05,0x47d7ff,0,1.22,.38,1,H);
+limbs=[[-.16,.8,.17],[.16,.8,.17],[-.36,1.5,.11],[.36,1.5,.11]].map(function(a,i){var g=new T.Group();g.position.set(a[0],a[1],0);H.add(g);box(a[2],.75,a[2],i<2?0x161a38:0x47d7ff,0,-.38,0,0,g);if(i<2)box(.24,.16,.34,0xff4fa3,0,-.74,.06,0,g);else ball(.09,0xffd9c4,0,-.8,0,0,g);return g});
+H.traverse(function(o){o.castShadow=true})}
+
+var SKY=[0x0a0f2c,0x0b1030,0x140d38,0x0a1a30,0x08040f,0x2a1650];
+function build(n){while(scene.children.length)scene.remove(scene.children[0]);items=[];deco=[];parts=[];heart=null;rain=arrow=mark=null;textures();
+scene.background=new T.Color(SKY[n]);scene.fog=new T.Fog(SKY[n],18,n==5?90:55);
+scene.add(new T.HemisphereLight(n==5?0xffc4e4:0x99aaff,0x221133,.9));var l=new T.DirectionalLight(0xffb0d8,.6);l.position.set(8,16,6);l.castShadow=true;l.shadow.mapSize.set(1024,1024);var sc=l.shadow.camera;sc.left=sc.bottom=-18;sc.right=sc.top=18;scene.add(l);
+[[0xff4fa3,-12],[0x47d7ff,12]].forEach(function(a){var q=new T.PointLight(a[0],.9,30);q.position.set(a[1],5,-4);scene.add(q)});
+glow(n==5?0xffaadd:0x8899ff,16,-18,18,-38);
+var gd=mesh(new T.CylinderGeometry(17,17,.4,48),0,0,-.2,0);gd.receiveShadow=true;gd.material=new T.MeshPhongMaterial({map:TEX.floor,color:n==5?0xddaaff:0xffffff,shininess:90,specular:0x6677cc});
+for(var r=5;r<17;r+=5){var ring=mesh(new T.TorusGeometry(r,.04,4,64),r==10?0xff4fa3:0x47d7ff,0,.03,0,1);ring.rotation.x=Math.PI/2}
+for(var i=0;i<36;i++){var a=i/36*6.283,q=27+i%3*4,x=Math.cos(a)*q,z=Math.sin(a)*q,c=i%2?0xff4fa3:0x47d7ff,h=5+(i*7)%11,o;
+if(n<2){var bd=box(3,h+4,3,0x1b2250,x,h/2+1,z);bd.material=new T.MeshPhongMaterial({color:0x1b2250,emissive:0xffffff,emissiveMap:TEX.win});glow(c,3,x*.92,h+2,z*.92);for(var j=1;j<h-1;j+=2)box(3.1,.18,3.1,c,x,j,z,1);if(i%5==0)deco.push(box(2.4,1.2,.1,c,x*.85,6,z*.85,1))}
+else if(n==2){box(3,h,1,0x2a2568,x,h/2,z);for(var k=1;k<h;k++)box(2.6,.3,1.1,k%2?c:0x6a4bd0,x,k,z,1);deco.push(box(1.5,1,.05,c,x*.75,3+i%4,z*.75,1))}
+else if(n==3){mesh(new T.CylinderGeometry(1.2,1.2,h,8),0x182640,x,h/2,z);for(var s=1;s<h;s+=2)deco.push(box(2.5,.15,2.5,0x223355,x,s,z))}
+else{o=mesh(new T.OctahedronGeometry(.5+i%3*.4),c,x*.9,2+h/2,z*.9,1);deco.push(o)}}
+var N=n==5?350:n?180:0,p=[];for(i=0;i<N;i++)p.push((Math.random()-.5)*44,Math.random()*18,(Math.random()-.5)*44);
+var bg=new T.BufferGeometry();bg.setAttribute("position",new T.Float32BufferAttribute(p,3));var pt=new T.Points(bg,new T.PointsMaterial({color:n==1?0x88bbff:0xffaadd,size:n==1?.09:.14}));scene.add(pt);parts.push(pt);
+if(n==1){var v=[];for(i=0;i<350;i++){var rx=Math.random()*36-18,ry=Math.random()*16,rz=Math.random()*36-18;v.push(rx,ry,rz,rx,ry+.5,rz)}var rg=new T.BufferGeometry();rg.setAttribute("position",new T.Float32BufferAttribute(v,3));rain=new T.Group();scene.add(rain);[0,16].forEach(function(y){var ln=new T.LineSegments(rg,new T.LineBasicMaterial({color:0x99ccff,transparent:true,opacity:.35}));ln.position.y=y;rain.add(ln)})}
+if(n)guide();makeHero();hero.position.set(0,0,11);hero.rotation.y=Math.PI;yaw=0}
+
+function add(id,x,z,c,label,use){var g=new T.Group();g.position.set(x,0,z);scene.add(g);var o=mesh(new T.OctahedronGeometry(.55),c,0,1.5,0,1,g);box(.08,7,.08,c,0,5,0,1,g);mesh(new T.CylinderGeometry(.7,.9,.4,8),0x39407a,0,.2,0,0,g);o.castShadow=true;glow(c,2.6,0,1.5,0,g);var it={id:id,g:g,o:o,label:label,use:use};items.push(it);return it}
+function take(it){scene.remove(it.g);items.splice(items.indexOf(it),1)}
+function collect(id,x,z,c,label,msg){if(S.got.indexOf(id)>=0)return;add(id,x,z,c,label,function(){S.got.push(id);save();take(this);ding();hud();if(msg)say(msg)})}
+var NAME=["","SYSTEM CONNECTION","LOST DATA","REPAIR THE SYSTEM","UNKNOWN MESSAGE","HEART FOUND"];
+var INTRO=["","SYSTEM ALERT: CONNECTION UNSTABLE<br>โปรดค้นหาจุดเชื่อมต่อระบบทั้ง 3 จุด แล้วไปที่เทอร์มินัลกลาง","MEMORY DATABASE CORRUPTED<br>ข้อมูลบางส่วนสูญหาย<br>โปรดค้นหาชิ้นส่วนความทรงจำทั้ง 5","CORE SYSTEM FAILURE<br>ต้องซ่อมแซมระบบก่อนดำเนินภารกิจต่อ<br>ไปเปิดแหล่งพลังงานก่อนนะ","UNKNOWN MESSAGE DETECTED<br>พบข้อความที่ไม่สามารถระบุตัวตนผู้ส่งได้<br>หากุญแจข้อมูล 3 ชิ้น และอ่านคำใบ้บนจอ","FINAL OBJECTIVE<br>FIND THE MISSING HEART<br>เดินเข้าไปหาหัวใจตรงกลาง"];
+function count(p){return S.got.filter(function(i){return i[0]==p}).length}
+function hud(){var n=S.stage,t=["","DATA NODES: "+count("n")+"/3","MEMORY: "+count("m")+"/5",count("p")?"ไปที่แผงวงจร":"หาแหล่งพลังงาน","DATA KEYS: "+count("k")+"/3","FIND THE MISSING HEART"][n];$("mis").innerHTML="<b>MISSION 0"+n+" "+NAME[n]+"</b><br>"+t}
+
+var busy=0;
+function start(n){gen++;busy=0;S.stage=n;has=true;save();playing=n;mode="play";build(n);
+var C=0x47d7ff,P=0xff4fa3;
+if(n==1){[[-11,3],[10,-4],[-3,-12]].forEach(function(a,i){collect("n"+i,a[0],a[1],C,"เชื่อมต่อจุดข้อมูล")});
+add("t",0,0,P,"เปิดเทอร์มินัล",function(){count("n")<3?say("ยังเชื่อมต่อไม่ครบ 3 จุด"):finish("SYSTEM CONNECTION RESTORED")})}
+if(n==2){var M=["มีใครบางคนฝากข้อความไว้ให้คุณ","บางสิ่งอาจถูกลบออกจากระบบได้ แต่ไม่ได้หมายความว่าจะหายไปจากความทรงจำ","ความทรงจำบางอย่างยังคงอยู่เสมอ","รอยยิ้มของคุณถูกบันทึกไว้อย่างดีเลยนะ","ใกล้แล้วนะ เรารอคุณอยู่"];
+[[-12,4],[12,3],[-8,-10],[9,-10],[0,-14]].forEach(function(a,i){collect("m"+i,a[0],a[1],P,"เก็บความทรงจำ",M[i])});
+add("t",0,0,C,"เปิดคลังความทรงจำ",function(){count("m")<5?say("ยังเก็บความทรงจำไม่ครบ 5 ชิ้น"):memory()})}
+if(n==3){collect("p",-11,-6,0xffd34d,"เปิดแหล่งพลังงาน","พลังงานมาแล้ว ไปที่แผงวงจรได้เลย");
+add("t",0,-3,C,"ซ่อมวงจร",function(){count("p")?circuit():say("ยังไม่มีพลังงาน หาเสาแสงสีเหลืองก่อนนะ")})}
+if(n==4){[[-12,2],[12,-2],[0,-14]].forEach(function(a,i){collect("k"+i,a[0],a[1],P,"เก็บกุญแจข้อมูล")});
+[["หลักแรก: จำนวนหัวใจที่เราตามหา บวก 1",-8,-8],["หลักที่สองถึงสี่: เลข 1 สามตัว<br>เพราะในใจเรามีคุณคนเดียว",8,-8]].forEach(function(a,i){add("h"+i,a[1],a[2],C,"อ่านจอโฮโลแกรม",function(){this.seen=1;say(a[0])})});
+add("t",0,0,P,"ใส่รหัส",function(){count("k")<3?say("ต้องมีกุญแจข้อมูลครบ 3 ชิ้น"):keypad("")})}
+if(n==5){heart=new T.Group();heart.position.set(0,4,-3);scene.add(heart);
+for(var i=0;i<90;i++){var t=i/90*6.283,k=.16*(i%3?1:.6),x=16*Math.pow(Math.sin(t),3)*k,y=(13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t))*k;var m=mesh(new T.OctahedronGeometry(.25),i%2?P:C,x+(Math.random()-.5)*5,y+(Math.random()-.5)*5,(Math.random()-.5)*5,1,heart);m.userData={x:x,y:y}}
+var it=add("t",0,0,P,"ฟื้นฟูหัวใจ",function(){take(it);restore()})}
+hud();$("hud").style.display="block";show("<h2>STAGE 0"+n+"</h2><p>"+INTRO[n]+"</p>",[["เริ่มเลย",hide]])}
+function finish(msg){var next=S.stage+1;S={stage:next,got:[],mem:[],tiles:null};save();ding();show("<h2 class=gl>"+msg+"</h2>",[["ไปด่านต่อไป",function(){start(next)}]])}
+
+function memory(){if(S.mem.length==6)return finish("MEMORY DATA RESTORED<br>ความทรงจำกลับมาครบแล้ว");var deck="♥★♪☾✿◆✿♪◆♥☾★".split(""),pick=[],lock=false;
+show("<h3>จับคู่สัญลักษณ์ให้ครบ</h3><div class=g id=g style='grid-template-columns:repeat(3,1fr)'></div>",[["ปิด",hide]]);
+var els=deck.map(function(c,i){var b=document.createElement("button");b.textContent=S.mem.indexOf(c)>=0?c:"?";b.onclick=function(){if(lock||b.textContent!="?")return;tone(600,.1);b.textContent=c;pick.push(i);if(pick.length<2)return;var a=pick[0];pick=[];
+if(deck[a]==c){S.mem.push(c);save();ding();if(S.mem.length==6){lock=true;later(function(){finish("MEMORY DATA RESTORED<br>ความทรงจำกลับมาครบแล้ว")},700)}}else{lock=true;later(function(){els[a].textContent=b.textContent="?";lock=false},800)}};$("g").appendChild(b);return b})}
+
+// วงจร: บิต บน=1 ขวา=2 ล่าง=4 ซ้าย=8
+var BASE=[10,12,3,6,5,10,9,3,10];
+function power(t){var lit=[],q=[],win=false;if(t[0]&8){q=[0];lit=[0]}while(q.length){var i=q.pop();[[1,-3,4],[2,1,8],[4,3,1],[8,-1,2]].forEach(function(d){if(!(t[i]&d[0]))return;if(i==8&&d[0]==2)win=true;var j=i+d[1];if(j<0||j>8||(Math.abs(d[1])==1&&Math.floor(j/3)!=Math.floor(i/3)))return;if(t[j]&d[2]&&lit.indexOf(j)<0){lit.push(j);q.push(j)}})}return{lit:lit,win:win}}
+function rot(m){return((m<<1)|(m>>3))&15}
+function scramble(){do{S.tiles=BASE.map(function(m){for(var k=Math.random()*4|0;k--;)m=rot(m);return m})}while(power(S.tiles).win);save()}
+function glyph(m,on){var p="",E=[[1,30,0],[2,60,30],[4,30,60],[8,0,30]];E.forEach(function(e){if(m&e[0])p+="M30 30L"+e[1]+" "+e[2]});return"<svg viewBox='0 0 60 60' width=100%><path d='"+p+"' stroke='"+(on?"#ffd34d":"#56609a")+"' stroke-width=10 fill=none /></svg>"}
+function circuit(){if(!S.tiles)scramble();
+show("<h3>หมุนวงจรให้ไฟไหลถึงหน่วยประมวลผล</h3><p>⚡ เข้าซ้ายบน → ออกขวาล่าง</p><div class=g id=g style='grid-template-columns:repeat(3,1fr)'></div><p id=msg></p>",[["เปิดระบบ",function(){if(power(S.tiles).win){for(var i=0;i<deco.length;i++)deco[i].material.emissive.setHex(i%2?0x47d7ff:0xff4fa3);busy=1;hide();ding();later(function(){finish("CORE SYSTEM RESTORED<br>ระบบหลักกลับมาทำงานแล้ว")},2000)}else{tone(120,.4,"square");$("msg").textContent="กระแสไฟยังไปไม่ถึง ลองหมุนต่ออีกนิดนะ"}}],["รีเซ็ตปริศนา",function(){scramble();circuit()}],["ปิด",hide]]);
+var els=[];function draw(){var l=power(S.tiles).lit;els.forEach(function(b,i){b.innerHTML=glyph(S.tiles[i],l.indexOf(i)>=0)})}
+BASE.forEach(function(_,i){var b=document.createElement("button");b.onclick=function(){S.tiles[i]=rot(S.tiles[i]);save();tone(330,.08);draw()};els.push(b);$("g").appendChild(b)});draw()}
+
+function keypad(v,err){show("<h3>รหัสผ่าน 4 หลัก</h3><h1>"+(v+"____").slice(0,4)+"</h1><p>"+(err||"คำใบ้อยู่บนจอโฮโลแกรมในฉาก")+"</p><div class=g id=g style='grid-template-columns:repeat(3,1fr)'></div>",[["ลบ",function(){keypad("")}],["ยืนยัน",function(){if(v!=CONFIG.password){tone(120,.4,"square");return keypad("","รหัสไม่ถูกต้อง ลองใหม่นะ")}ding();show("<h2 class=gl>DO YOU REMEMBER WHO STARTED THIS JOURNEY?</h2><p>มีใครบางคนตั้งใจสร้างเส้นทางนี้ขึ้นมาเพื่อคุณ</p>",[["แตะข้อความโฮโลแกรม",function(){finish("SENDER FOUND<br>คนที่รอคุณอยู่ คือเราเอง")}]])}],["ปิด",hide]]);
+[1,2,3,4,5,6,7,8,9,0].forEach(function(n){var b=document.createElement("button");b.textContent=n;b.onclick=function(){tone(500,.08);if(v.length<4)keypad(v+n)};$("g").appendChild(b)})}
+
+var restoring=0;
+function restore(){restoring=1;stopInput();["SYSTEM RESTORING…","RECONNECTING…","HEART DATA FOUND…","CONNECTION ESTABLISHED.","SYSTEM RESTORED<br>HEART.EXE FOUND<br>MISSION COMPLETE"].forEach(function(m,i){later(function(){$("mis").innerHTML="<h2>"+m+"</h2>";tone(330+i*110,.5);scene.background.offsetHSL(0,0,.025)},i*1800)});
+later(function(){$("hud").style.display="none";show("<h1 class=gl>ERROR 404:<br>HEART NOT FOUND</h1>")},10500);
+later(function(){show("<h1 class=gl>HEART FOUND.</h1><h2>IT WAS YOU ALL ALONG.</h2>",[["💌 เปิดซองจดหมาย",letter]])},13000)}
+function letter(){playing=5;tone(880,.8);show(CONFIG.letter.map(function(t,i){return"<p class=l style='animation-delay:"+i*1.3+"s'>"+t+"</p>"}).join(""),[["ปิดจดหมาย",function(){show("<h1>💌</h1>",[["เปิดอ่านอีกครั้ง",letter],["RESTART OUR STORY",function(){S=fresh();has=false;save();menu()}]])}]])}
+
+function menu(){gen++;mode="menu";restoring=0;playing=0;$("hud").style.display="none";build(0);
+var b=[["เริ่มภารกิจ",function(){S=fresh();start(1)}]];if(has)b.push(["เล่นต่อ",function(){start(S.stage)}]);b.push(["ตั้งค่าเสียง",function(){sound(menu)}],["เครดิต",function(){show("<p>ERROR 404: HEART NOT FOUND<br>สร้างด้วยความตั้งใจ เพื่อคุณคนเดียว<br>ภาพ 3D และเสียงสร้างจากโค้ด</p>",[["กลับ",menu]])}]);
+show("<h1 class=gl>ERROR 404<br>HEART NOT FOUND</h1><p>“SOMEWHERE IN THIS BROKEN SYSTEM, A HEART IS WAITING.”</p><p>ยินดีต้อนรับเข้าสู่ระบบ<br>ภารกิจของคุณกำลังจะเริ่มต้น</p>",b)}
+function sound(back){show("<h3>เสียง</h3><label>เพลง<br><input id=vm type=range min=0 max=1 step=.1 style=width:100%></label><label>เอฟเฟกต์<br><input id=vs type=range min=0 max=1 step=.1 style=width:100%></label>",[["เปิด/ปิดเสียง",function(){var on=vol.m+vol.s>0;vol={m:on?0:.5,s:on?0:.7};setVol();save();sound(back)}],["กลับ",back]]);
+["m","s"].forEach(function(k){var e=$("v"+k);e.value=vol[k];e.oninput=function(){vol[k]=+e.value;setVol();save()}})}
+function pause(){show("<h2>หยุดชั่วคราว</h2>",[["เล่นต่อ",hide],["เริ่มด่านนี้ใหม่",function(){S={stage:S.stage,got:[],mem:[],tiles:null};restoring=0;start(S.stage)}],["ตั้งค่าเสียง",function(){sound(pause)}],["เมนูหลัก",menu]])}
+
+// ควบคุมบนมือถือ
+var jx=0,jy=0,jid=null,lid=null,lx=0,ly=0,yaw=0,pitch=.4,running=false,vy=0,near=null,step=0,clock=0;
+function stopInput(){jx=jy=0;jid=lid=null;running=false;$("knob").style.transform="";$("run").style.background=""}
+function joy(e){var r=$("joy").getBoundingClientRect(),x=(e.clientX-r.left-60)/45,y=(e.clientY-r.top-60)/45,l=Math.max(1,Math.hypot(x,y));jx=x/l;jy=y/l;$("knob").style.transform="translate("+jx*35+"px,"+jy*35+"px)"}
+$("joy").onpointerdown=function(e){jid=e.pointerId;this.setPointerCapture(jid);joy(e)};
+$("joy").onpointermove=function(e){if(e.pointerId==jid)joy(e)};
+$("joy").onpointerup=$("joy").onpointercancel=function(e){if(e.pointerId==jid){jid=null;jx=jy=0;$("knob").style.transform=""}};
+$("use").onpointerdown=function(){if(near&&!open&&!restoring&&!busy){tone(700,.15);near.use()}};
+$("jump").onpointerdown=function(){if(hero.position.y<=0){vy=7;tone(260,.12)}};
+$("run").onpointerdown=function(){running=!running;this.style.background=running?"#ff4fa3":""};
+$("pause").onclick=function(){if(!restoring)pause()};
+document.addEventListener("visibilitychange",function(){if(ac)document.hidden?ac.suspend():ac.resume()});
+
+function frame(now){requestAnimationFrame(frame);var dt=Math.min(.05,(now-clock)/1000||0);clock=now;var t=now/1000,p=hero.position,mv=0;
+if(mode=="play"&&!open&&!restoring){mv=Math.hypot(jx,jy);if(mv>.1){var s=(running?9:5)*dt,dx=jx*Math.cos(yaw)+jy*Math.sin(yaw),dz=-jx*Math.sin(yaw)+jy*Math.cos(yaw);p.x+=dx*s;p.z+=dz*s;hero.rotation.y=Math.atan2(dx,dz);var d=Math.hypot(p.x,p.z);if(d>15.5){p.x*=15.5/d;p.z*=15.5/d}step+=dt;if(step>(running?.25:.4)&&p.y<=0){step=0;tone(90,.05)}}else mv=0;
+vy-=18*dt;p.y=Math.max(0,p.y+vy*dt);if(p.y==0)vy=0}
+limbs.forEach(function(l,i){l.rotation.x=mv?Math.sin(t*(running?14:9))*.7*(i%3?-1:1):0});hair.rotation.x=.08+mv*.35+Math.sin(t*3)*.04;
+near=null;var best=2.4;items.forEach(function(it){it.o.rotation.y=t*1.5;it.o.position.y=1.5+Math.sin(t*2)*.15;var d=Math.hypot(it.g.position.x-p.x,it.g.position.z-p.z);if(d<best){best=d;near=it}});
+$("use").textContent=near?near.label:"โต้ตอบ";$("use").style.opacity=near?1:.35;
+deco.forEach(function(o,i){o.rotation.y=Math.sin(t*.5+i)*.4});parts.forEach(function(q){q.rotation.y=t*.03;if(playing==1)q.position.y=-(t*6%6)});
+if(heart){if(restoring){heart.children.forEach(function(m){m.position.x+=(m.userData.x-m.position.x)*dt*.6;m.position.y+=(m.userData.y-m.position.y)*dt*.6;m.position.z*=1-dt*.6});heart.scale.setScalar(1+Math.sin(t*4)*.04)}else heart.rotation.y=Math.sin(t*.3)*.3}
+if(mode=="menu"){yaw=t*.1}
+if(restoring){cam.position.x+=(0-cam.position.x)*dt;cam.position.y+=(4-cam.position.y)*dt;cam.position.z+=(9-cam.position.z)*dt*.5;cam.lookAt(0,4,-3)}else{var D=8;cam.position.set(p.x+Math.sin(yaw)*Math.cos(pitch)*D,p.y+1.5+Math.sin(pitch)*D,p.z+Math.cos(yaw)*Math.cos(pitch)*D);cam.lookAt(p.x,p.y+1.5,p.z)}
+if(rain)rain.position.y=-(t*14%16);
+var tg=arrow&&!restoring?target():null;if(arrow){arrow.visible=mark.visible=!!tg}
+if(tg){var gx=tg.g.position.x,gz=tg.g.position.z,ax=gx-p.x,az=gz-p.z,ds=Math.hypot(ax,az);arrow.position.set(p.x,.25,p.z);arrow.rotation.y=Math.atan2(ax,az);arrow.visible=ds>2.6;mark.position.set(gx,3.6+Math.sin(t*5)*.3,gz);mark.rotation.y=t*2;$("nav").textContent="➤ ตามลูกศรไป: "+tg.label+" ("+Math.ceil(ds)+" ม.)"}else $("nav").textContent="";
+R.render(scene,cam)}
+function resize(){R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
+try{R=new T.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,1.5));R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.25;document.body.insertBefore(R.domElement,document.body.firstChild);scene=new T.Scene();cam=new T.PerspectiveCamera(65,1,.1,150);
+var c=R.domElement;c.onpointerdown=function(e){lid=e.pointerId;lx=e.clientX;ly=e.clientY;c.setPointerCapture(lid)};c.onpointermove=function(e){if(e.pointerId!=lid)return;yaw-=(e.clientX-lx)*.008;pitch=Math.max(.1,Math.min(1.1,pitch+(e.clientY-ly)*.005));lx=e.clientX;ly=e.clientY};c.onpointerup=c.onpointercancel=function(){lid=null};
+addEventListener("resize",resize);resize();menu();requestAnimationFrame(frame)}
+catch(e){$("ov").style.display="block";$("box").innerHTML="<p>เปิดเกมไม่สำเร็จ ลองเชื่อมต่ออินเทอร์เน็ต แล้วเปิดใหม่ด้วย Safari หรือ Chrome นะ</p>"}
+</script>
+</body>
+</html>
